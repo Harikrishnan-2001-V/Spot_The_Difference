@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Spot the Difference</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: #e7e9ee;
+      background: #17191f;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --header-height: 58px;
+      --sidebar-width: 246px;
+      --muted: #969ba8;
+      --border: #2b2e37;
+      --accent: #b6a0ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; min-width: 320px; min-height: 100vh; }
+
+    .app-header {
+      height: var(--header-height);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      background: #1d1f26;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+    .brand-mark {
+      display: grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      color: #17131f;
+      background: var(--accent);
+      border-radius: 9px;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .brand-name { font-size: 16px; font-weight: 650; letter-spacing: .01em; }
+    .account-bar { display: flex; align-items: center; gap: 12px; }
+    .account-name { color: #d9dbe2; font-size: 13px; }
+    .sign-out {
+      padding: 7px 10px;
+      color: #d9dbe2;
+      background: #292c35;
+      border: 1px solid #3a3d48;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .sign-out:hover { border-color: var(--accent); }
+    .sign-out:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      min-height: calc(100vh - var(--header-height));
+    }
+
+    .sidebar-frame {
+      display: block;
+      width: 100%;
+      height: calc(100vh - var(--header-height));
+      border: 0;
+      border-right: 1px solid var(--border);
+      background: #1b1d24;
+    }
+
+    .content-frame {
+      display: block;
+      width: 100%;
+      height: calc(100vh - var(--header-height));
+      border: 0;
+      background: #17191f;
+    }
+
+    @media (max-width: 700px) {
+      :root { --sidebar-width: 190px; }
+      .app-header { padding: 0 15px; }
+    }
+
+    @media (max-width: 540px) {
+      .app-header { gap: 8px; padding: 0 10px; }
+      .brand { gap: 6px; min-width: 0; }
+      .brand-name { font-size: 13px; white-space: nowrap; }
+      .account-bar { gap: 6px; }
+      .account-name { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sign-out { padding: 6px 7px; font-size: 11px; white-space: nowrap; }
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar-frame { height: 150px; border-right: 0; border-bottom: 1px solid var(--border); }
+      .content-frame { height: calc(100vh - var(--header-height) - 150px); min-height: 400px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="game.html" target="content-frame" aria-label="Open Spot the Difference game">
+      <span class="brand-mark" aria-hidden="true">◎</span>
+      <span class="brand-name">Spot the Difference</span>
+    </a>
+    <div class="account-bar">
+      <span class="account-name" id="account-name" aria-live="polite"></span>
+      <button class="sign-out" id="sign-out" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <iframe
+      class="sidebar-frame"
+      title="Project explorer"
+      src="explorer.html">
+    </iframe>
+    <iframe
+      class="content-frame"
+      title="Application content"
+      name="content-frame"
+      src="game.html">
+    </iframe>
+  </div>
+  <script>
+    const accountName = document.querySelector("#account-name");
+    const signOutButton = document.querySelector("#sign-out");
+
+    fetch("/api/session")
+      .then(async (response) => {
+        if (!response.ok) {
+          if (response.status === 401) window.location.assign("/login.html");
+          throw new Error("Could not load your account.");
+        }
+        return response.json();
+      })
+      .then((account) => {
+        const label = account.is_admin ? `${account.username} [admin]` : account.username;
+        accountName.textContent = label;
+        accountName.title = label;
+      })
+      .catch(() => {
+        accountName.textContent = "Account unavailable";
+      });
+
+    signOutButton.addEventListener("click", async () => {
+      signOutButton.disabled = true;
+      try {
+        const response = await fetch("/api/logout", { method: "POST" });
+        if (!response.ok) throw new Error("Sign out failed.");
+        window.location.assign("/login.html");
+      } catch {
+        accountName.textContent = "Sign out failed. Please try again.";
+        signOutButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

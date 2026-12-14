@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17191f">
+  <title>Admin - Spot the Difference</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: #e7e9ee;
+      background: #17191f;
+      --accent: #b6a0ff;
+      --muted: #969ba8;
+      --border: #2b2e37;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; }
+    main { padding: 32px clamp(18px, 4vw, 56px) 48px; }
+    .content { width: min(1120px, 100%); margin: 0 auto; }
+    .eyebrow { margin: 0 0 9px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; }
+    h2 { margin: 0 0 18px; font-size: 19px; }
+    .intro { margin: 9px 0 26px; color: var(--muted); font-size: 13px; }
+    .panel { margin-top: 20px; padding: 22px; background: #20232b; border: 1px solid var(--border); border-radius: 12px; }
+    .create-form, .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+    label { display: grid; gap: 7px; color: #c6c9d1; font-size: 12px; font-weight: 600; }
+    input, select, button { min-height: 38px; padding: 8px 10px; color: #e7e9ee; background: #17191f; border: 1px solid #3a3d48; border-radius: 7px; font: inherit; font-size: 13px; }
+    input:focus, select:focus, button:focus-visible { border-color: var(--accent); outline: 2px solid #b6a0ff33; }
+    input[type="checkbox"] { width: 16px; min-height: 16px; accent-color: var(--accent); }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button:disabled:hover { border-color: #3a3d48; }
+    .primary { color: #17131f; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+    .primary:hover { background: #c8b8ff; }
+    .role-field { display: flex; min-height: 38px; align-items: center; gap: 8px; }
+    .table-wrap { width: 100%; max-height: min(52vh, 440px); overflow: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { position: sticky; top: 0; z-index: 1; color: var(--muted); background: #20232b; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    td { font-size: 13px; }
+    td input { width: min(190px, 100%); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .empty { color: var(--muted); text-align: center; }
+    .message { min-height: 18px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+    .message.is-error { color: #ffaaa8; }
+    .hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+    #period-value { min-width: 160px; }
+    @media (max-width: 640px) {
+      main { padding: 25px 14px 36px; }
+      .panel { padding: 16px; }
+      .create-form > label { flex: 1 1 145px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="content">
+      <p class="eyebrow">Admin</p>
+      <h1>Administration</h1>
+      <p class="intro">Manage accounts, admin access, and activity totals.</p>
+
+      <section class="panel" aria-labelledby="accounts-heading">
+        <h2 id="accounts-heading">User accounts</h2>
+        <form class="create-form" id="create-user-form">
+          <label>Username
+            <input name="username" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="off" required>
+          </label>
+          <label>Initial password
+            <input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+          </label>
+          <label class="role-field"><input name="is_admin" type="checkbox"> Admin account</label>
+          <button class="primary" type="submit">Add user</button>
+        </form>
+        <p class="message" id="user-message" role="status" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Username</th><th>Role</th><th>Set new password</th><th>Account</th></tr></thead>
+            <tbody id="users-body"><tr><td class="empty" colspan="4">Loading users...</td></tr></tbody>
+          </table>
+        </div>
+        <p class="hint">Passwords are stored as one-way hashes, so existing passwords cannot be viewed. Set a new password to change one.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="activity-heading">
+        <h2 id="activity-heading">Activity report</h2>
+        <form class="filters" id="activity-filters">
+          <label>Year
+            <select id="report-year"></select>
+          </label>
+          <label>Period type
+            <select id="period-unit">
+              <option value="day">Day</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+            </select>
+          </label>
+          <label id="period-label" for="period-value">Day</label>
+          <select id="period-value" aria-label="Select period"></select>
+          <button class="primary" type="submit">View report</button>
+          <button id="download-csv" type="button" disabled>Download CSV</button>
+        </form>
+        <p class="message" id="activity-message" role="status" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Username</th><th>Downloads</th><th>Results shown</th></tr></thead>
+            <tbody id="activity-body"><tr><td class="empty" colspan="3">Select a period to view activity.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const usersBody = document.querySelector("#users-body");
+    const userMessage = document.querySelector("#user-message");
+    const activityBody = document.querySelector("#activity-body");
+    const activityMessage = document.querySelector("#activity-message");
+    const yearSelect = document.querySelector("#report-year");
+    const unitSelect = document.querySelector("#period-unit");
+    const periodSelect = document.querySelector("#period-value");
+    const periodLabel = document.querySelector("#period-label");
+    const downloadCsvButton = document.querySelector("#download-csv");
+    let currentActivityReport = null;
+
+    const apiRequest = async (url, options = {}) => {
+      const response = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...options.headers }
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The request could not be completed.");
+      return result;
+    };
+
+    const setMessage = (element, text, isError = false) => {
+      element.textContent = text;
+      element.classList.toggle("is-error", isError);
+    };
+
+    const tableCell = (text) => {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      return cell;
+    };
+
+    const loadUsers = async () => {
+      usersBody.replaceChildren();
+      const { users } = await apiRequest("/api/admin/users");
+      if (!users.length) {
+        const row = document.createElement("tr");
+        const cell = tableCell("No user accounts.");
+        cell.colSpan = 4;
+        cell.className = "empty";
+        row.append(cell);
+        usersBody.append(row);
+        return;
+      }
+
+      users.forEach((user) => {
+        const row = document.createElement("tr");
+        row.append(tableCell(user.username), tableCell(user.is_admin ? "Admin" : "User"));
+
+        const passwordCell = document.createElement("td");
+        const passwordForm = document.createElement("form");
+        passwordForm.className = "actions";
+        const passwordInput = document.createElement("input");
+        passwordInput.type = "password";
+        passwordInput.minLength = 8;
+        passwordInput.maxLength = 128;
+        passwordInput.autocomplete = "new-password";
+        passwordInput.placeholder = "New password";
+        passwordInput.required = true;
+        passwordInput.setAttribute("aria-label", `New password for ${user.username}`);
+        const setPasswordButton = document.createElement("button");
+        setPasswordButton.type = "submit";
+        setPasswordButton.textContent = "Set";
+        passwordForm.append(passwordInput, setPasswordButton);
+        passwordForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          setPasswordButton.disabled = true;
+          try {
+            await apiRequest(`/api/admin/users/${user.id}/password`, {
+              method: "PATCH",
+              body: JSON.stringify({ password: passwordInput.value })
+            });
+            passwordInput.value = "";
+            setMessage(userMessage, `Password updated for ${user.username}.`);
+          } catch (error) {
+            setMessage(userMessage, error.message, true);
+          } finally {
+            setPasswordButton.disabled = false;
+          }
+        });
+        passwordCell.append(passwordForm);
+        row.append(passwordCell);
+
+        const accountCell = document.createElement("td");
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const roleButton = document.createElement("button");
+        roleButton.type = "button";
+        roleButton.textContent = user.is_admin ? "Remove admin" : "Make admin";
+        roleButton.disabled = user.id === window.currentUserId;
+        if (roleButton.disabled) roleButton.title = "You cannot remove your own admin role.";
+        roleButton.addEventListener("click", async () => {
+          roleButton.disabled = true;
+          try {
+            await apiRequest(`/api/admin/users/${user.id}/role`, {
+              method: "PATCH",
+              body: JSON.stringify({ is_admin: !user.is_admin })
+            });
+            setMessage(userMessage, `Updated role for ${user.username}.`);
+            await loadUsers();
+          } catch (error) {
+            setMessage(userMessage, error.message, true);
+            roleButton.disabled = false;
+          }
+        });
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Remove user";
+        deleteButton.disabled = user.id === window.currentUserId;
+        if (deleteButton.disabled) deleteButton.title = "You cannot remove your own account.";
+        deleteButton.addEventListener("click", async () => {
+          if (!window.confirm(`Remove the account "${user.username}"?`)) return;
+          deleteButton.disabled = true;
+          try {
+            await apiRequest(`/api/admin/users/${user.id}`, { method: "DELETE" });
+            setMessage(userMessage, `Removed ${user.username}.`);
+            await loadUsers();
+          } catch (error) {
+            setMessage(userMessage, error.message, true);
+            deleteButton.disabled = false;
+          }
+        });
+        actions.append(roleButton, deleteButton);
+        accountCell.append(actions);
+        row.append(accountCell);
+        usersBody.append(row);
+      });
+    };
+
+    const updatePeriodOptions = () => {
+      const year = Number(yearSelect.value);
+      const unit = unitSelect.value;
+      periodSelect.replaceChildren();
+      periodLabel.textContent = unit === "day" ? "Day" : unit === "week" ? "Week" : "Month";
+      if (unit === "day") {
+        for (let month = 0; month < 12; month += 1) {
+          const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+          for (let day = 1; day <= daysInMonth; day += 1) {
+            const option = document.createElement("option");
+            option.value = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            option.textContent = option.value;
+            periodSelect.append(option);
+          }
+        }
+        const today = new Date();
+        if (today.getUTCFullYear() === year) periodSelect.value = today.toISOString().slice(0, 10);
+      } else if (unit === "week") {
+        const jan1 = new Date(Date.UTC(year, 0, 1)).getUTCDay();
+        const weeks = jan1 === 4 || (jan1 === 3 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 53 : 52;
+        for (let week = 1; week <= weeks; week += 1) {
+          const option = document.createElement("option");
+          option.value = String(week);
+          option.textContent = `Week ${week}`;
+          periodSelect.append(option);
+        }
+      } else {
+        for (let month = 1; month <= 12; month += 1) {
+          const option = document.createElement("option");
+          option.value = String(month);
+          option.textContent = new Date(Date.UTC(2020, month - 1, 1)).toLocaleString(undefined, { month: "long", timeZone: "UTC" });
+          periodSelect.append(option);
+        }
+        periodSelect.value = String(new Date().getMonth() + 1);
+      }
+    };
+
+    const loadActivity = async () => {
+      const parameters = new URLSearchParams({
+        year: yearSelect.value,
+        unit: unitSelect.value,
+        value: periodSelect.value
+      });
+      activityBody.replaceChildren();
+      setMessage(activityMessage, "Loading activity...");
+      const { users } = await apiRequest(`/api/admin/activity?${parameters}`);
+      currentActivityReport = {
+        year: yearSelect.value,
+        unit: unitSelect.value,
+        value: periodSelect.value,
+        users
+      };
+      downloadCsvButton.disabled = false;
+      if (!users.length) {
+        const row = document.createElement("tr");
+        const cell = tableCell("No user accounts.");
+        cell.colSpan = 3;
+        cell.className = "empty";
+        row.append(cell);
+        activityBody.append(row);
+      } else {
+        users.forEach((user) => {
+          const row = document.createElement("tr");
+          row.append(tableCell(user.username), tableCell(String(user.downloads)), tableCell(String(user.results_shown)));
+          activityBody.append(row);
+        });
+      }
+      setMessage(activityMessage, "Activity totals for the selected period.");
+    };
+
+    const invalidateActivityReport = () => {
+      currentActivityReport = null;
+      downloadCsvButton.disabled = true;
+      activityBody.replaceChildren();
+      const row = document.createElement("tr");
+      const cell = tableCell("Select a period and view the report.");
+      cell.colSpan = 3;
+      cell.className = "empty";
+      row.append(cell);
+      activityBody.append(row);
+    };
+
+    downloadCsvButton.addEventListener("click", () => {
+      if (!currentActivityReport) return;
+      const report = currentActivityReport;
+      const escapeCsv = (value) => `"${String(value).replace(/"/g, '""')}"`;
+      const rows = [
+        ["Year", report.year],
+        ["Period type", report.unit],
+        ["Period", report.value],
+        [],
+        ["Username", "Downloads", "Results shown"],
+        ...report.users.map((user) => [user.username, user.downloads, user.results_shown])
+      ];
+      const csv = `\uFEFF${rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n")}`;
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `activity-${report.year}-${report.unit}-${report.value}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMessage(activityMessage, "CSV report downloaded.");
+    });
+
+    document.querySelector("#create-user-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector("button[type='submit']");
+      const values = new FormData(form);
+      submit.disabled = true;
+      try {
+        await apiRequest("/api/admin/users", {
+          method: "POST",
+          body: JSON.stringify({
+            username: values.get("username"),
+            password: values.get("password"),
+            is_admin: values.has("is_admin")
+          })
+        });
+        form.reset();
+        setMessage(userMessage, "User account created.");
+        await loadUsers();
+      } catch (error) {
+        setMessage(userMessage, error.message, true);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    yearSelect.addEventListener("change", () => {
+      updatePeriodOptions();
+      invalidateActivityReport();
+    });
+    unitSelect.addEventListener("change", () => {
+      updatePeriodOptions();
+      invalidateActivityReport();
+    });
+    periodSelect.addEventListener("change", invalidateActivityReport);
+    document.querySelector("#activity-filters").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await loadActivity();
+      } catch (error) {
+        setMessage(activityMessage, error.message, true);
+      }
+    });
+
+    (async () => {
+      try {
+        const account = await apiRequest("/api/session");
+        window.currentUserId = account.user_id;
+        const { years } = await apiRequest("/api/admin/activity/years");
+        years.forEach((year) => {
+          const option = document.createElement("option");
+          option.value = String(year);
+          option.textContent = String(year);
+          yearSelect.append(option);
+        });
+        updatePeriodOptions();
+        const results = await Promise.allSettled([loadUsers(), loadActivity()]);
+        if (results[0].status === "rejected") setMessage(userMessage, results[0].reason.message, true);
+        if (results[1].status === "rejected") setMessage(activityMessage, results[1].reason.message, true);
+      } catch (error) {
+        setMessage(userMessage, error.message, true);
+        setMessage(activityMessage, error.message, true);
+      }
+    })();
+  </script>
+</body>
+</html>

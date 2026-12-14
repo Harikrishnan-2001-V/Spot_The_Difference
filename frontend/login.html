@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17191f">
+  <title>Sign in - Spot the Difference</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: #e7e9ee;
+      background: #17191f;
+      --muted: #969ba8;
+      --border: #2b2e37;
+      --accent: #b6a0ff;
+    }
+    * { box-sizing: border-box; }
+    body { display: grid; min-width: 320px; min-height: 100vh; margin: 0; place-items: center; padding: 24px; }
+    .login-card {
+      width: min(410px, 100%);
+      padding: 30px;
+      background: #20232b;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 20px 70px #0004;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; margin-bottom: 28px; font-size: 15px; font-weight: 650; }
+    .brand-mark {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      color: #17131f;
+      background: var(--accent);
+      border-radius: 9px;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .eyebrow { margin: 0 0 9px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 27px; letter-spacing: -.04em; }
+    .intro { margin: 9px 0 22px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 20px; padding: 4px; background: #17191f; border-radius: 8px; }
+    .mode-switch button {
+      padding: 9px;
+      color: var(--muted);
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .mode-switch button[aria-pressed="true"] { color: #e7e9ee; background: #30333d; }
+    label { display: block; margin: 0 0 7px; font-size: 12px; font-weight: 600; }
+    input {
+      width: 100%;
+      margin-bottom: 17px;
+      padding: 11px 12px;
+      color: #e7e9ee;
+      background: #17191f;
+      border: 1px solid #3a3d48;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 14px;
+    }
+    input:focus { border-color: var(--accent); outline: 2px solid #b6a0ff33; }
+    .submit {
+      width: 100%;
+      padding: 11px 14px;
+      color: #17131f;
+      background: var(--accent);
+      border: 0;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .submit:hover { background: #c8b8ff; }
+    .submit:disabled { opacity: .65; cursor: wait; }
+    .message { min-height: 18px; margin: 13px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .message.is-error { color: #ffaaa8; }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◎</span><span>Spot the Difference</span></div>
+    <p class="eyebrow">Welcome</p>
+    <h1 id="form-title">Sign in</h1>
+    <p class="intro" id="form-intro">Sign in to continue to your game.</p>
+    <div class="mode-switch" aria-label="Account action">
+      <button id="login-mode" type="button" aria-pressed="true">Sign in</button>
+      <button id="register-mode" type="button" aria-pressed="false">Create account</button>
+    </div>
+    <form id="auth-form">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required>
+      <button class="submit" id="submit-button" type="submit">Sign in</button>
+      <p class="message" id="form-message" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+  <script>
+    const form = document.querySelector("#auth-form");
+    const usernameInput = document.querySelector("#username");
+    const passwordInput = document.querySelector("#password");
+    const message = document.querySelector("#form-message");
+    const submitButton = document.querySelector("#submit-button");
+    const title = document.querySelector("#form-title");
+    const intro = document.querySelector("#form-intro");
+    const loginMode = document.querySelector("#login-mode");
+    const registerMode = document.querySelector("#register-mode");
+    let mode = "login";
+
+    const setMode = (nextMode) => {
+      mode = nextMode;
+      const registering = mode === "register";
+      title.textContent = registering ? "Create your account" : "Sign in";
+      intro.textContent = registering
+        ? "Create an account to save your login and start playing."
+        : "Sign in to continue to your game.";
+      submitButton.textContent = registering ? "Create account" : "Sign in";
+      passwordInput.autocomplete = registering ? "new-password" : "current-password";
+      loginMode.setAttribute("aria-pressed", String(!registering));
+      registerMode.setAttribute("aria-pressed", String(registering));
+      message.textContent = "";
+      message.classList.remove("is-error");
+    };
+
+    loginMode.addEventListener("click", () => setMode("login"));
+    registerMode.addEventListener("click", () => setMode("register"));
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      submitButton.disabled = true;
+      message.textContent = mode === "register" ? "Creating your account..." : "Signing in...";
+      message.classList.remove("is-error");
+      try {
+        const response = await fetch(`/api/${mode}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: usernameInput.value, password: passwordInput.value })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not complete the request.");
+        window.location.assign("/");
+      } catch (error) {
+        message.textContent = error.message || "Could not reach the server. Please try again.";
+        message.classList.add("is-error");
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

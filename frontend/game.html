@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17191f">
+  <title>Spot the Difference - Game</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: #e7e9ee;
+      background: #17191f;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --muted: #969ba8;
+      --border: #2b2e37;
+      --accent: #b6a0ff;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; }
+    main { min-width: 0; padding: 36px clamp(22px, 5vw, 72px) 56px; }
+    .content { width: min(1050px, 100%); margin: 0 auto; }
+    .eyebrow {
+      margin: 0 0 11px;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; }
+    .intro { margin: 10px 0 29px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .result-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 14px; }
+    .result-legend span { display: inline-flex; align-items: center; gap: 7px; color: #c6c9d1; font-size: 13px; }
+    .result-legend i { width: 12px; height: 12px; border-radius: 50%; }
+    .puzzle-label { font-size: 13px; font-weight: 600; }
+    .puzzle-count { color: var(--muted); font-size: 12px; }
+    .image-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .image-card {
+      overflow: hidden;
+      background: #20232b;
+      border: 1px solid #343741;
+      border-radius: 12px;
+    }
+    .upload-area {
+      position: relative;
+      display: grid;
+      width: 100%;
+      aspect-ratio: 640 / 390;
+      place-items: center;
+      overflow: hidden;
+      background: #000;
+      border-bottom: 1px solid #343741;
+      text-align: center;
+    }
+    .upload-area.can-mark { cursor: crosshair; }
+    .upload-area:focus-visible,
+    .upload-area.is-dragging {
+      outline: 2px solid var(--accent);
+      outline-offset: -3px;
+    }
+    .file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+    .upload-placeholder { display: grid; gap: 8px; justify-items: center; padding: 20px; }
+    .upload-title { font-size: 15px; font-weight: 650; }
+    .upload-instructions { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .choose-file,
+    .change-image {
+      padding: 8px 12px;
+      color: #17131f;
+      background: var(--accent);
+      border: 0;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .choose-file:hover,
+    .change-image:hover { background: #c8b8ff; }
+    .change-image { position: absolute; z-index: 2; top: 10px; right: 10px; }
+    .upload-error {
+      position: absolute;
+      z-index: 1;
+      right: 12px;
+      bottom: 10px;
+      left: 12px;
+      color: #ffaaa8;
+      font-size: 12px;
+    }
+    .upload-preview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .upload-preview[hidden] { display: none; }
+    .marker-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .marker-overlay[hidden] { display: none; }
+    .image-caption {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 14px;
+      color: #c6c9d1;
+      font-size: 12px;
+    }
+    .game-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 17px;
+      padding: 15px 17px;
+      background: #20232b;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .game-tip { flex: 1; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .game-tip.is-error { color: #ffaaa8; }
+    .footer-actions { display: flex; flex: 0 0 auto; gap: 10px; }
+    .footer-actions button {
+      padding: 9px 13px;
+      color: #17131f;
+      background: var(--accent);
+      border: 0;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .footer-actions button:hover { background: #c8b8ff; }
+    .footer-actions button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .results-panel {
+      margin-top: 17px;
+      padding: 18px;
+      background: #20232b;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .results-panel[hidden] { display: none; }
+    .results-panel h2 { margin: 0 0 8px; font-size: 18px; }
+    .results-summary { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .results-image {
+      position: relative;
+      width: 100%;
+      max-height: 70vh;
+      margin-bottom: 14px;
+      overflow: hidden;
+      background: #000;
+    }
+    .results-image img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+    }
+    .results-panel ol { margin: 0; padding-left: 22px; color: #c6c9d1; font-size: 13px; }
+    .results-panel li + li { margin-top: 5px; }
+    @media (max-width: 700px) { main { padding: 27px 18px 40px; } }
+    @media (max-width: 540px) {
+      .game-footer { align-items: flex-start; flex-direction: column; }
+      .footer-actions { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="content">
+      <p class="eyebrow">Welcome to your game</p>
+      <h1>Can you spot them all? Here I'm to resolve this</h1>
+      <p class="intro">Compare both images, then click each difference on the Actual Image to mark it.</p>
+
+      <div class="image-grid" aria-label="Two pictures to compare">
+        <section class="image-card" aria-label="Actual image upload">
+          <div class="upload-area" id="actual-drop-area" tabindex="0" role="group" aria-label="Actual image drop area. Click the image to mark a difference.">
+            <input class="file-input" id="actual-image" type="file" accept=".jpg,.jpeg,image/jpeg">
+            <span class="upload-placeholder">
+              <span class="upload-title">Actual Image</span>
+              <span class="upload-instructions">Drag and drop a JPG file here</span>
+              <button class="choose-file" type="button">Upload from File Explorer</button>
+            </span>
+            <span class="upload-error" role="status" aria-live="polite" hidden></span>
+            <img class="upload-preview" alt="Actual image preview" hidden>
+            <svg class="marker-overlay" id="actual-markers" aria-hidden="true" hidden></svg>
+            <button class="change-image" type="button" hidden>Change image</button>
+          </div>
+          <div class="image-caption"><span>Actual Image</span><span>01</span></div>
+        </section>
+
+        <section class="image-card" aria-label="Reference image upload">
+          <div class="upload-area" id="reference-drop-area" tabindex="0" role="group" aria-label="Reference image drop area">
+            <input class="file-input" id="reference-image" type="file" accept=".jpg,.jpeg,image/jpeg">
+            <span class="upload-placeholder">
+              <span class="upload-title">Reference Image</span>
+              <span class="upload-instructions">Drag and drop a JPG file here</span>
+              <button class="choose-file" type="button">Upload from File Explorer</button>
+            </span>
+            <span class="upload-error" role="status" aria-live="polite" hidden></span>
+            <img class="upload-preview" alt="Reference image preview" hidden>
+            <button class="change-image" type="button" hidden>Change image</button>
+          </div>
+          <div class="image-caption"><span>Reference Image</span><span>02</span></div>
+        </section>
+      </div>
+
+      <div class="game-footer">
+        <span class="game-tip" id="result-message" role="status" aria-live="polite">Only JPG files will be accepted.</span>
+        <div class="footer-actions">
+          <button id="download-report" type="button">Download report as HTML</button>
+          <button id="show-results" type="button">Show results</button>
+        </div>
+      </div>
+      <section class="results-panel" id="results-panel" aria-live="polite" hidden>
+        <h2>Results</h2>
+        <p class="results-summary" id="results-summary"></p>
+        <div class="result-legend" aria-label="Difference marker legend">
+          <span><i style="background:#ffd43b"></i>Color difference</span>
+          <span><i style="background:#38bdf8"></i>Structure difference</span>
+        </div>
+        <div class="results-image" id="results-image">
+          <img id="results-actual-image" alt="Actual image with marked differences">
+          <svg class="marker-overlay" id="results-markers" aria-hidden="true"></svg>
+        </div>
+        <ol id="results-list"></ol>
+      </section>
+    </div>
+  </main>
+  <script>
+    const selectedImages = new Map();
+    const differenceMarks = [];
+    let resultMarks = [];
+    const markerTypes = {
+      color: { label: "Color difference", color: "#ffd43b" },
+      structure: { label: "Structure difference", color: "#38bdf8" }
+    };
+    const resultMessage = document.querySelector("#result-message");
+    const resultsPanel = document.querySelector("#results-panel");
+    const resultsSummary = document.querySelector("#results-summary");
+    const resultsImage = document.querySelector("#results-actual-image");
+    const resultsImageFrame = document.querySelector("#results-image");
+    const resultsMarkers = document.querySelector("#results-markers");
+    const resultsList = document.querySelector("#results-list");
+    const actualMarkers = document.querySelector("#actual-markers");
+
+    const setResultMessage = (message, isError = false) => {
+      resultMessage.textContent = message;
+      resultMessage.classList.toggle("is-error", isError);
+    };
+
+    const recordActivity = async (action) => {
+      const response = await fetch("/api/activity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not record this activity.");
+    };
+
+    const renderMarkers = (svg, width, height, marks) => {
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.innerHTML = marks.map((mark, index) => {
+        const labelSize = Math.max(18, Math.min(32, mark.size * 0.6));
+        return `<rect x="${mark.x}" y="${mark.y}" width="${mark.size}" height="${mark.size}" fill="${mark.color}" fill-opacity=".2" stroke="${mark.color}" stroke-width="4" vector-effect="non-scaling-stroke"/><text x="${mark.x + 5}" y="${mark.y + labelSize}" fill="#fff" font-size="${labelSize}" font-weight="700" paint-order="stroke" stroke="#17191f" stroke-width="3">${index + 1}</text>`;
+      }).join("");
+      svg.hidden = false;
+    };
+
+    const hideResults = () => {
+      resultsPanel.hidden = true;
+    };
+
+    const classifyDifference = (actual, reference, centerX, centerY, size) => {
+      const startX = Math.max(0, Math.floor(centerX - size / 2));
+      const startY = Math.max(0, Math.floor(centerY - size / 2));
+      const endX = Math.min(actual.width, Math.ceil(centerX + size / 2));
+      const endY = Math.min(actual.height, Math.ceil(centerY + size / 2));
+      let colorChanges = 0;
+      let structureChanges = 0;
+
+      for (let y = startY; y < endY; y += 3) {
+        for (let x = startX; x < endX; x += 3) {
+          const index = (y * actual.width + x) * 4;
+          const redDiff = Math.abs(actual.pixels[index] - reference.pixels[index]);
+          const greenDiff = Math.abs(actual.pixels[index + 1] - reference.pixels[index + 1]);
+          const blueDiff = Math.abs(actual.pixels[index + 2] - reference.pixels[index + 2]);
+          const luminanceDiff = Math.abs(
+            0.299 * actual.pixels[index]
+            + 0.587 * actual.pixels[index + 1]
+            + 0.114 * actual.pixels[index + 2]
+            - 0.299 * reference.pixels[index]
+            - 0.587 * reference.pixels[index + 1]
+            - 0.114 * reference.pixels[index + 2]
+          );
+          const colorDiff = Math.max(redDiff, greenDiff, blueDiff);
+
+          if (colorDiff >= 35 && luminanceDiff < 20) colorChanges++;
+          else if (luminanceDiff >= 20) structureChanges++;
+        }
+      }
+
+      const type = colorChanges > structureChanges ? "color" : "structure";
+      return { type, ...markerTypes[type] };
+    };
+
+    const detectDifferences = (actual, reference) => {
+      const sampleStep = Math.max(1, Math.ceil(Math.max(actual.width, actual.height) / 500));
+      const cellSize = sampleStep * 4;
+      const columns = Math.ceil(actual.width / cellSize);
+      const rows = Math.ceil(actual.height / cellSize);
+      const changedCells = new Uint8Array(columns * rows);
+
+      for (let cellY = 0; cellY < rows; cellY++) {
+        for (let cellX = 0; cellX < columns; cellX++) {
+          let samples = 0;
+          let changedSamples = 0;
+          const endX = Math.min(actual.width, (cellX + 1) * cellSize);
+          const endY = Math.min(actual.height, (cellY + 1) * cellSize);
+
+          for (let y = cellY * cellSize; y < endY; y += sampleStep) {
+            for (let x = cellX * cellSize; x < endX; x += sampleStep) {
+              const index = (y * actual.width + x) * 4;
+              const channelDifference = Math.max(
+                Math.abs(actual.pixels[index] - reference.pixels[index]),
+                Math.abs(actual.pixels[index + 1] - reference.pixels[index + 1]),
+                Math.abs(actual.pixels[index + 2] - reference.pixels[index + 2])
+              );
+              samples++;
+              if (channelDifference >= 38) changedSamples++;
+            }
+          }
+
+          if (changedSamples >= Math.max(2, Math.ceil(samples * 0.2))) {
+            changedCells[cellY * columns + cellX] = 1;
+          }
+        }
+      }
+
+      const visited = new Uint8Array(changedCells.length);
+      const components = [];
+      for (let start = 0; start < changedCells.length; start++) {
+        if (!changedCells[start] || visited[start]) continue;
+
+        const queue = [start];
+        visited[start] = 1;
+        const component = { minX: columns, minY: rows, maxX: 0, maxY: 0, cells: [] };
+        for (let cursor = 0; cursor < queue.length; cursor++) {
+          const index = queue[cursor];
+          const cellX = index % columns;
+          const cellY = Math.floor(index / columns);
+          component.minX = Math.min(component.minX, cellX);
+          component.minY = Math.min(component.minY, cellY);
+          component.maxX = Math.max(component.maxX, cellX);
+          component.maxY = Math.max(component.maxY, cellY);
+          component.cells.push({ x: cellX, y: cellY });
+
+          for (let neighborY = Math.max(0, cellY - 1); neighborY <= Math.min(rows - 1, cellY + 1); neighborY++) {
+            for (let neighborX = Math.max(0, cellX - 1); neighborX <= Math.min(columns - 1, cellX + 1); neighborX++) {
+              const neighbor = neighborY * columns + neighborX;
+              if (changedCells[neighbor] && !visited[neighbor]) {
+                visited[neighbor] = 1;
+                queue.push(neighbor);
+              }
+            }
+          }
+        }
+        components.push(component);
+      }
+
+      return components
+        .filter((component) => component.cells.length >= 2)
+        .sort((left, right) => right.cells.length - left.cells.length)
+        .slice(0, 40)
+        .map((component) => {
+          const x = component.minX * cellSize;
+          const y = component.minY * cellSize;
+          const width = Math.min(actual.width, (component.maxX + 1) * cellSize) - x;
+          const height = Math.min(actual.height, (component.maxY + 1) * cellSize) - y;
+          const sampleSize = Math.max(width, height);
+          const classification = classifyDifference(
+            actual,
+            reference,
+            x + width / 2,
+            y + height / 2,
+            sampleSize
+          );
+          return {
+            x,
+            y,
+            width,
+            height,
+            size: Math.max(width, height),
+            ...classification
+          };
+        });
+    };
+
+    const addDifferenceMark = (event) => {
+      const actual = selectedImages.get("Actual Image");
+      const reference = selectedImages.get("Reference Image");
+      if (!actual || !reference) {
+        setResultMessage("Upload both JPG images before marking differences.", true);
+        return;
+      }
+      if (actual.width !== reference.width || actual.height !== reference.height) {
+        setResultMessage("Image resolutions must match before marking differences.", true);
+        return;
+      }
+
+      const bounds = actualMarkers.getBoundingClientRect();
+      const scale = Math.min(bounds.width / actual.width, bounds.height / actual.height);
+      const renderedWidth = actual.width * scale;
+      const renderedHeight = actual.height * scale;
+      const offsetX = (bounds.width - renderedWidth) / 2;
+      const offsetY = (bounds.height - renderedHeight) / 2;
+      const pointerX = event.clientX - bounds.left;
+      const pointerY = event.clientY - bounds.top;
+
+      if (
+        pointerX < offsetX || pointerX > offsetX + renderedWidth
+        || pointerY < offsetY || pointerY > offsetY + renderedHeight
+      ) return;
+
+      const x = (pointerX - offsetX) / scale;
+      const y = (pointerY - offsetY) / scale;
+      const size = Math.min(Math.min(actual.width, actual.height), Math.max(20, Math.min(actual.width, actual.height) * 0.07));
+      const classification = classifyDifference(actual, reference, x, y, size);
+      differenceMarks.push({
+        x: Math.max(0, Math.min(actual.width - size, x - size / 2)),
+        y: Math.max(0, Math.min(actual.height - size, y - size / 2)),
+        size,
+        ...classification
+      });
+      renderMarkers(actualMarkers, actual.width, actual.height, differenceMarks);
+      hideResults();
+      setResultMessage(`${classification.label} marked on the Actual Image.`);
+    };
+
+    document.querySelectorAll(".image-card").forEach((card) => {
+      const input = card.querySelector(".file-input");
+      const dropArea = card.querySelector(".upload-area");
+      const preview = card.querySelector(".upload-preview");
+      const placeholder = card.querySelector(".upload-placeholder");
+      const error = card.querySelector(".upload-error");
+      const chooseFile = card.querySelector(".choose-file");
+      const changeImage = card.querySelector(".change-image");
+      const imageKey = input.id === "actual-image" ? "Actual Image" : "Reference Image";
+      const markerOverlay = card.querySelector(".marker-overlay");
+      let previewUrl = null;
+
+      const showFile = async (file) => {
+        error.textContent = "";
+        error.hidden = true;
+        if (!file) return;
+
+        const isJpeg = /\.(jpe?g)$/i.test(file.name)
+          && (!file.type || file.type === "image/jpeg");
+        const signature = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+        const hasJpegSignature = signature.length === 3
+          && signature[0] === 0xff
+          && signature[1] === 0xd8
+          && signature[2] === 0xff;
+
+        if (!isJpeg || !hasJpegSignature) {
+          error.textContent = "Please choose a valid JPG image.";
+          error.hidden = false;
+          return;
+        }
+
+        const nextPreviewUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.src = nextPreviewUrl;
+        let pixels;
+        try {
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context) throw new Error("Image pixel data is unavailable.");
+          context.drawImage(image, 0, 0);
+          pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        } catch {
+          URL.revokeObjectURL(nextPreviewUrl);
+          error.textContent = "This JPG image could not be opened.";
+          error.hidden = false;
+          return;
+        }
+
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = nextPreviewUrl;
+        preview.src = nextPreviewUrl;
+        preview.hidden = false;
+        placeholder.hidden = true;
+        changeImage.hidden = false;
+        dropArea.classList.toggle("can-mark", imageKey === "Actual Image");
+        selectedImages.set(imageKey, {
+          file,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          pixels,
+          previewUrl
+        });
+        if (imageKey === "Actual Image") {
+          differenceMarks.length = 0;
+          renderMarkers(markerOverlay, image.naturalWidth, image.naturalHeight, differenceMarks);
+        }
+        hideResults();
+        setResultMessage("Click the Actual Image to mark each difference.");
+      };
+
+      input.addEventListener("change", () => {
+        showFile(input.files[0]);
+        input.value = "";
+      });
+
+      input.addEventListener("click", (event) => event.stopPropagation());
+      chooseFile.addEventListener("click", (event) => {
+        event.stopPropagation();
+        input.click();
+      });
+      changeImage.addEventListener("click", (event) => {
+        event.stopPropagation();
+        input.click();
+      });
+
+      dropArea.addEventListener("click", (event) => {
+        if (event.target.closest("button")) return;
+        if (imageKey === "Actual Image" && selectedImages.has(imageKey)) {
+          addDifferenceMark(event);
+        }
+      });
+
+      dropArea.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        dropArea.classList.add("is-dragging");
+      });
+
+      dropArea.addEventListener("dragleave", (event) => {
+        if (!dropArea.contains(event.relatedTarget)) {
+          dropArea.classList.remove("is-dragging");
+        }
+      });
+
+      dropArea.addEventListener("drop", (event) => {
+        event.preventDefault();
+        dropArea.classList.remove("is-dragging");
+        const files = event.dataTransfer.files;
+        if (files.length !== 1) {
+          error.textContent = "Drop one JPG image at a time.";
+          error.hidden = false;
+          return;
+        }
+        showFile(files[0]);
+      });
+    });
+
+    const renderResults = (actual) => {
+      resultsImage.src = actual.previewUrl;
+      resultsImageFrame.style.aspectRatio = `${actual.width} / ${actual.height}`;
+      renderMarkers(resultsMarkers, actual.width, actual.height, resultMarks);
+      const colorCount = resultMarks.filter((mark) => mark.type === "color").length;
+      const structureCount = resultMarks.length - colorCount;
+      resultsSummary.textContent = `${resultMarks.length} found: ${colorCount} color difference${colorCount === 1 ? "" : "s"} and ${structureCount} structure difference${structureCount === 1 ? "" : "s"}.`;
+      resultsList.replaceChildren();
+      resultMarks.forEach((mark, index) => {
+        const item = document.createElement("li");
+        item.textContent = `Difference ${index + 1} — ${mark.label}: around ${Math.round(mark.x)}, ${Math.round(mark.y)}, ${Math.round(mark.width || mark.size)} × ${Math.round(mark.height || mark.size)} pixels`;
+        item.style.setProperty("--marker-color", mark.color);
+        item.style.borderLeft = `4px solid ${mark.color}`;
+        item.style.paddingLeft = "8px";
+        resultsList.append(item);
+      });
+      resultsPanel.hidden = false;
+    };
+
+    document.querySelector("#show-results").addEventListener("click", async () => {
+      const actual = selectedImages.get("Actual Image");
+      const reference = selectedImages.get("Reference Image");
+      if (!actual || !reference) {
+        setResultMessage("Upload both JPG images before showing results.", true);
+        return;
+      }
+
+      if (actual.width !== reference.width || actual.height !== reference.height) {
+        setResultMessage(
+          `Error: Image resolutions do not match. Actual Image: ${actual.width} x ${actual.height}; Reference Image: ${reference.width} x ${reference.height}.`,
+          true
+        );
+        hideResults();
+        return;
+      }
+
+      resultMarks = differenceMarks.length
+        ? [...differenceMarks]
+        : detectDifferences(actual, reference);
+      renderResults(actual);
+      setResultMessage(
+        resultMarks.length
+          ? `Found ${resultMarks.length} difference${resultMarks.length === 1 ? "" : "s"} in the images.`
+          : "No clear differences were detected. You can mark an area by clicking it on the Actual Image."
+      );
+      try {
+        await recordActivity("show_results");
+      } catch (error) {
+        setResultMessage(`Results shown, but activity could not be recorded: ${error.message}`, true);
+      }
+    });
+
+    document.querySelector("#download-report").addEventListener("click", async () => {
+      const actual = selectedImages.get("Actual Image");
+      const reference = selectedImages.get("Reference Image");
+      if (!actual || !reference) {
+        setResultMessage("Upload both JPG images before downloading the report.", true);
+        return;
+      }
+
+      const readAsDataUrl = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.addEventListener("load", () => resolve(reader.result));
+        reader.addEventListener("error", () => reject(new Error(`Could not read ${file.name}.`)));
+        reader.readAsDataURL(file);
+      });
+      const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#39;"
+      })[character]);
+
+      try {
+        const [actualData, referenceData] = await Promise.all([
+          readAsDataUrl(actual.file),
+          readAsDataUrl(reference.file)
+        ]);
+        const sameResolution = actual.width === reference.width && actual.height === reference.height;
+        const marksMarkup = resultMarks.map((mark, index) => {
+          const labelSize = Math.max(18, Math.min(32, mark.size * 0.6));
+          return `<rect x="${mark.x}" y="${mark.y}" width="${mark.width || mark.size}" height="${mark.height || mark.size}" fill="${mark.color}" fill-opacity=".2" stroke="${mark.color}" stroke-width="4" vector-effect="non-scaling-stroke"/><text x="${mark.x + 5}" y="${mark.y + labelSize}" fill="#fff" font-size="${labelSize}" font-weight="700" paint-order="stroke" stroke="#17191f" stroke-width="3">${index + 1}</text>`;
+        }).join("");
+        const markList = resultMarks.length
+          ? `<ol>${resultMarks.map((mark, index) => `<li style="border-left:4px solid ${mark.color};padding-left:8px">Difference ${index + 1} — ${mark.label}: around ${Math.round(mark.x)}, ${Math.round(mark.y)}, ${Math.round(mark.width || mark.size)} × ${Math.round(mark.height || mark.size)} pixels</li>`).join("")}</ol>`
+          : "<p>No differences were marked.</p>";
+        const colorCount = resultMarks.filter((mark) => mark.type === "color").length;
+        const structureCount = resultMarks.length - colorCount;
+        const report = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spot the Difference Report</title>
+  <style>body{margin:0;padding:32px;background:#17191f;color:#e7e9ee;font:16px "Segoe UI",sans-serif}main{max-width:1100px;margin:auto}.images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.legend{display:flex;gap:16px}.legend span{display:inline-flex;align-items:center;gap:7px}.swatch{width:12px;height:12px;border-radius:50%}figure{min-width:0;margin:20px 0;padding:14px;background:#20232b;border-radius:10px}.photo{position:relative;width:100%;overflow:hidden;background:#000}.photo img,.photo svg{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}.photo svg{pointer-events:none}figcaption,p,li{color:#c6c9d1}@media(max-width:600px){.images{grid-template-columns:1fr}}</style>
+</head>
+<body>
+  <main>
+    <h1>Spot the Difference Report</h1>
+    <p>Resolution check: ${sameResolution ? `Both images are ${actual.width} x ${actual.height}.` : "Error: Image resolutions do not match."}</p>
+    <p>${resultMarks.length} found: ${colorCount} color difference${colorCount === 1 ? "" : "s"} and ${structureCount} structure difference${structureCount === 1 ? "" : "s"}.</p>
+    <p class="legend"><span><i class="swatch" style="background:#ffd43b"></i>Color difference</span><span><i class="swatch" style="background:#38bdf8"></i>Structure difference</span></p>
+    <div class="images">
+      <figure>
+        <div class="photo" style="aspect-ratio:${actual.width}/${actual.height}">
+          <img src="${actualData}" alt="Actual image">
+          <svg viewBox="0 0 ${actual.width} ${actual.height}" aria-label="Marked differences">${marksMarkup}</svg>
+        </div>
+        <figcaption>Actual Image: ${escapeHtml(actual.file.name)} (${actual.width} x ${actual.height})</figcaption>
+      </figure>
+      <figure>
+        <div class="photo" style="aspect-ratio:${reference.width}/${reference.height}">
+          <img src="${referenceData}" alt="Reference image">
+        </div>
+        <figcaption>Reference Image: ${escapeHtml(reference.file.name)} (${reference.width} x ${reference.height})</figcaption>
+      </figure>
+    </div>
+    ${markList}
+  </main>
+</body>
+</html>`;
+        const reportUrl = URL.createObjectURL(new Blob([report], { type: "text/html" }));
+        const link = document.createElement("a");
+        link.href = reportUrl;
+        link.download = "spot-the-difference-report.html";
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(reportUrl), 1000);
+        setResultMessage("HTML report downloaded.");
+        try {
+          await recordActivity("download");
+        } catch (error) {
+          setResultMessage(`Report downloaded, but activity could not be recorded: ${error.message}`, true);
+        }
+      } catch (error) {
+        setResultMessage(error.message, true);
+      }
+    });
+  </script>
+</body>
+</html>

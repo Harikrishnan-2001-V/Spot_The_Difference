@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 17px 0;
+      color: #d9dbe2;
+      background: #1b1d24;
+      font: 14px "Segoe UI", sans-serif;
+    }
+
+    .section {
+      padding: 0 16px 13px;
+      color: #aeb2bd;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+    }
+
+    .project {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      color: inherit;
+      font-size: 14px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    .project:focus-visible {
+      outline: 2px solid #b6a0ff;
+      outline-offset: -2px;
+    }
+
+    .project[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="section">EXPLORER</div>
+  <a class="project" href="game.html" target="content-frame" aria-label="Open Spot the Difference game">
+    <span>SPOT THE DIFFERENCE</span>
+  </a>
+  <a class="project" id="admin-link" href="admin.html" target="content-frame" aria-label="Open Admin page" hidden>
+    <span>ADMIN</span>
+  </a>
+  <script>
+    fetch("/api/session")
+      .then((response) => response.ok ? response.json() : null)
+      .then((account) => {
+        if (account && account.is_admin) document.querySelector("#admin-link").hidden = false;
+      })
+      .catch((error) => console.error("Could not check admin access.", error));
+  </script>
+</body>
+</html>
